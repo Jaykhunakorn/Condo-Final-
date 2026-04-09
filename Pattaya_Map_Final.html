@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Pattaya Condominiums Map</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700&family=Prompt:wght@600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --teal:#0D7B6B;--teal-dark:#085A4F;--teal-light:#12A08C;
+  --gold:#C9963A;--gold-light:#F5C25A;
+  --high:#2176AE;--low:#C9963A;
+  --bg:#ECF1F4;--card:#fff;--border:#C8D8D8;
+  --text:#1E2E2E;--muted:#5A7272;
+  --green:#27ae60;--yellow:#f39c12;--red:#e74c3c;
+}
+body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--text);height:100vh;display:flex;flex-direction:column;font-size:14px}
+
+/* HEADER */
+.header{background:linear-gradient(135deg,var(--teal-dark) 0%,var(--teal) 60%,var(--teal-light) 100%);color:#fff;padding:12px 20px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;border-bottom:3px solid var(--gold)}
+.header-left h1{font-family:'Prompt',sans-serif;font-size:17px;font-weight:700}
+.header-left h1 span{color:var(--gold-light)}
+.header-left p{font-size:10px;color:#A8CCCC;margin-top:1px}
+.header-right{display:flex;gap:8px;align-items:center}
+
+/* TOOLBAR */
+.toolbar{background:var(--card);padding:8px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;border-bottom:1px solid var(--border);flex-shrink:0}
+.toolbar-label{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+select,input[type=text]{border:1.5px solid var(--border);border-radius:6px;padding:4px 10px;font-size:12px;font-family:'Sarabun',sans-serif;color:var(--text);background:#fff;outline:none}
+select:focus,input:focus{border-color:var(--teal)}
+.btn{padding:5px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;border:1.5px solid;font-family:'Sarabun',sans-serif;transition:all .15s}
+.btn-teal{background:var(--teal-dark);color:#fff;border-color:var(--teal-dark)}
+.btn-teal:hover{background:var(--teal)}
+.btn-ghost{background:transparent;color:var(--teal-dark);border-color:var(--border)}
+.btn-ghost:hover{background:#EDF5F5}
+
+/* TOGGLE */
+.toggle-group{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;color:var(--muted)}
+.tog{position:relative;width:34px;height:18px;flex-shrink:0}
+.tog input{opacity:0;width:0;height:0}
+.tog-slider{position:absolute;inset:0;background:#ccc;border-radius:20px;cursor:pointer;transition:.3s}
+.tog-slider:before{content:"";position:absolute;width:12px;height:12px;left:3px;bottom:3px;background:#fff;border-radius:50%;transition:.3s}
+.tog input:checked+.tog-slider{background:var(--teal)}
+.tog input:checked+.tog-slider:before{transform:translateX(16px)}
+.count{margin-left:auto;font-size:11px;font-weight:700;color:var(--muted);background:#EDF5F5;padding:3px 10px;border-radius:20px}
+
+/* LAYOUT */
+.map-wrap{display:flex;flex:1;min-height:0}
+#map{flex:1;z-index:1}
+
+/* SIDEBAR */
+.sidebar{width:290px;background:var(--card);border-left:1px solid var(--border);overflow-y:auto;display:flex;flex-direction:column;flex-shrink:0}
+.sb-head{padding:12px 14px;background:#F4FAFA;border-bottom:1px solid var(--border)}
+.sb-head h3{font-size:12px;font-weight:700;color:var(--teal-dark);text-transform:uppercase;letter-spacing:.5px}
+.sb-body{padding:14px;flex:1}
+.sb-empty{font-size:12px;color:var(--muted);text-align:center;margin-top:50px;line-height:1.8}
+.sb-name{font-size:16px;font-weight:700;color:var(--teal-dark);line-height:1.3}
+.sb-dev{font-size:11px;color:var(--muted);margin-top:2px;margin-bottom:10px}
+.badge{display:inline-block;padding:2px 10px;border-radius:20px;font-size:11px;font-weight:700}
+.badge-high{background:#D6E8F5;color:#104E7A}
+.badge-low{background:#FEF3DC;color:#7A4A00}
+.sb-row{display:flex;justify-content:space-between;padding:5px 0;border-bottom:.5px solid #EEF4F4;font-size:12px}
+.sb-row:last-child{border:none}
+.sb-key{color:var(--muted)}
+.sb-val{font-weight:600;text-align:right}
+.sb-abs-wrap{margin:10px 0 6px}
+.sb-abs-top{display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px}
+.sb-abs-bg{background:#eee;border-radius:4px;height:8px}
+.sb-abs-fill{height:8px;border-radius:4px;transition:width .5s}
+.sb-price{margin-top:10px;padding:10px;background:linear-gradient(135deg,var(--teal-dark),var(--teal));border-radius:8px;text-align:center;color:#fff;font-size:13px;font-weight:700}
+
+/* LEGEND */
+.legend{padding:10px 14px;border-top:1px solid var(--border);background:#F8FBFB}
+.leg-title{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
+.leg-row{display:flex;align-items:center;gap:7px;font-size:11px;margin-bottom:4px;color:var(--text)}
+.leg-dot{width:13px;height:13px;border-radius:50%;flex-shrink:0;border:2px solid rgba(255,255,255,0.6);box-shadow:0 1px 3px rgba(0,0,0,0.2)}
+.leg-bar{width:8px;height:14px;border-radius:2px;flex-shrink:0}
+
+/* POPUP */
+#popup{position:fixed;z-index:9999;width:268px;background:var(--card);border-radius:14px;box-shadow:0 8px 32px rgba(0,0,0,0.22);display:none;overflow:hidden;pointer-events:auto;animation:popIn .15s ease}
+@keyframes popIn{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:scale(1)}}
+.pop-head{padding:13px 14px 10px;position:relative}
+.pop-head h3{font-size:14px;font-weight:700;color:var(--teal-dark);line-height:1.3;padding-right:22px}
+.pop-head p{font-size:11px;color:var(--muted);margin-top:2px}
+.pop-close{position:absolute;top:10px;right:10px;width:22px;height:22px;border-radius:50%;background:#EDF5F5;border:none;cursor:pointer;font-size:14px;color:var(--muted);display:flex;align-items:center;justify-content:center;line-height:1}
+.pop-close:hover{background:var(--border)}
+.pop-divider{height:1px;background:var(--border);margin:0}
+.pop-body{padding:10px 14px 6px}
+.pop-row{display:flex;justify-content:space-between;padding:4px 0;border-bottom:.5px solid #F0F6F6;font-size:12px}
+.pop-row:last-child{border:none}
+.pop-key{color:var(--muted);flex-shrink:0;margin-right:8px}
+.pop-val{font-weight:600;text-align:right}
+.pop-abs{padding:6px 14px}
+.pop-abs-top{display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px}
+.pop-abs-bg{background:#eee;border-radius:4px;height:7px}
+.pop-abs-fill{height:7px;border-radius:4px}
+.pop-price{margin:6px 14px 12px;padding:9px;background:linear-gradient(135deg,var(--teal-dark),var(--teal));border-radius:8px;text-align:center;color:#fff;font-size:13px;font-weight:700}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <h1>Pattaya Condominiums <span>Map</span></h1>
+    <p>Database v2.0 &nbsp;·&nbsp; 49 Projects &nbsp;·&nbsp; Pattaya, Thailand</p>
+  </div>
+  <div class="header-right">
+    <button class="btn btn-ghost" onclick="resetAll()">Reset</button>
+  </div>
+</div>
+
+<div class="toolbar">
+  <span class="toolbar-label">Filter</span>
+  <select id="selType" onchange="applyFilter()">
+    <option value="">ทุกประเภท</option>
+    <option value="High Rise">High-rise</option>
+    <option value="Low Rise">Low-rise</option>
+  </select>
+  <input type="text" id="search" placeholder="ค้นหาโครงการ / Developer..." style="width:200px" oninput="applyFilter()">
+  <div style="display:flex;gap:14px;margin-left:auto;align-items:center">
+    <div class="toggle-group">
+      <label class="tog"><input type="checkbox" id="togAbs" checked onchange="render()"><span class="tog-slider"></span></label>
+      Absorption
+    </div>
+    <div class="toggle-group">
+      <label class="tog"><input type="checkbox" id="togPrice" checked onchange="render()"><span class="tog-slider"></span></label>
+      ราคา/ตร.ม.
+    </div>
+  </div>
+  <span class="count" id="cnt">49 โครงการ</span>
+</div>
+
+<div class="map-wrap">
+  <div id="map"></div>
+  <div class="sidebar">
+    <div class="sb-head"><h3>รายละเอียดโครงการ</h3></div>
+    <div class="sb-body" id="sbBody"><div class="sb-empty">คลิกที่ marker<br>เพื่อดูรายละเอียด</div></div>
+    <div class="legend">
+      <div class="leg-title">Legend</div>
+      <div class="leg-row"><div class="leg-dot" style="background:#2176AE"></div>High-rise</div>
+      <div class="leg-row"><div class="leg-dot" style="background:#C9963A"></div>Low-rise</div>
+      <div style="margin-top:6px" class="leg-title">Absorption</div>
+      <div class="leg-row"><div class="leg-bar" style="background:#27ae60"></div>≥ 60% ขายดี</div>
+      <div class="leg-row"><div class="leg-bar" style="background:#f39c12"></div>30–59% ปานกลาง</div>
+      <div class="leg-row"><div class="leg-bar" style="background:#e74c3c"></div>&lt; 30% ขายช้า</div>
+    </div>
+  </div>
+</div>
+
+<div id="popup">
+  <div class="pop-head">
+    <h3 id="pName"></h3>
+    <p id="pDev"></p>
+    <button class="pop-close" onclick="closePopup()">×</button>
+  </div>
+  <div class="pop-divider"></div>
+  <div class="pop-body" id="pBody"></div>
+  <div id="pAbs"></div>
+  <div id="pPrice"></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const CONDOS = [{"name": "Andromeda", "developer": "Apus Development Group", "type": "High Rise", "lat": 12.919043, "lng": 100.859596, "land_sqm": 2736.0, "land_str": "1-2-84.", "buildings": 1, "floors": "36", "total_units": 216, "parking_car": 63, "parking_ratio": 0.29, "absorption": null, "price_sqm": 124930}, {"name": "Aquarous Jomtien", "developer": "Asset Wise", "type": "High Rise", "lat": 12.888668, "lng": 100.882333, "land_sqm": 9504.4, "land_str": "5-3-76.1", "buildings": 2, "floors": "44, 47", "total_units": 611, "parking_car": 343, "parking_ratio": 0.56, "absorption": 50.0, "price_sqm": 167976}, {"name": "Arom Jomtien", "developer": "Colour Development Co., Ltd.", "type": "High Rise", "lat": 12.891787, "lng": 100.873808, "land_sqm": 3912.4, "land_str": "2-1-78.1", "buildings": 1, "floors": "45", "total_units": 317, "parking_car": 114, "parking_ratio": 0.36, "absorption": 90.0, "price_sqm": 173463}, {"name": "Arom Wongamat", "developer": "Colour Development Co., Ltd.", "type": "High Rise", "lat": 12.965317, "lng": 100.884451, "land_sqm": 6165.2, "land_str": "3-3-41.3", "buildings": 1, "floors": "55", "total_units": 319, "parking_car": 147, "parking_ratio": 0.46, "absorption": 100.0, "price_sqm": 268920}, {"name": "Avenue Boutique Condominium", "developer": "Modern 15 Co., .Ltd.", "type": "Low Rise", "lat": 12.927938, "lng": 100.882562, "land_sqm": 3232.0, "land_str": "2-0-8.", "buildings": 2, "floors": "8, 8", "total_units": 276, "parking_car": 68, "parking_ratio": 0.25, "absorption": 30.4, "price_sqm": 102371}, {"name": "Celine", "developer": "Shuen jit co., Ltd.", "type": "Low Rise", "lat": 12.961145, "lng": 100.889506, "land_sqm": 3180.0, "land_str": "1-3-95.", "buildings": 1, "floors": "8", "total_units": 126, "parking_car": null, "parking_ratio": null, "absorption": 17.5, "price_sqm": 114675}, {"name": "City Garden Tropicana", "developer": "Global Top Group", "type": "Low Rise", "lat": 12.961434, "lng": 100.890617, "land_sqm": 4400.0, "land_str": "2-3-0.", "buildings": 1, "floors": "8", "total_units": 188, "parking_car": 42, "parking_ratio": 0.22, "absorption": null, "price_sqm": 117143}, {"name": "Copacabana Coral Reef", "developer": "Copacabana Group", "type": "High Rise", "lat": 12.896253, "lng": 100.875239, "land_sqm": 21141.2, "land_str": "13-0-85.3", "buildings": 1, "floors": "56", "total_units": 1938, "parking_car": 587, "parking_ratio": 0.3, "absorption": 50.0, "price_sqm": 144858}, {"name": "Copacabana Jomtien Beach", "developer": "Copacabana Coral Reef Co., Ltd.", "type": "High Rise", "lat": 12.891561, "lng": 100.875015, "land_sqm": 15042.0, "land_str": "9-1-60.5", "buildings": 1, "floors": "59", "total_units": 1644, "parking_car": 117, "parking_ratio": 0.07, "absorption": null, "price_sqm": 182120}, {"name": "D Condo Vite", "developer": "Sansiri PLC", "type": "Low Rise", "lat": 12.956493, "lng": 100.897455, "land_sqm": 6117.7, "land_str": "3-3-29.4", "buildings": 2, "floors": "8, 8", "total_units": 497, "parking_car": null, "parking_ratio": null, "absorption": 0.0, "price_sqm": null}, {"name": "Embassy Life Pattaya", "developer": "Empire Group", "type": "High Rise", "lat": 12.886617, "lng": 100.883803, "land_sqm": 10710.4, "land_str": "6-2-77.6", "buildings": 3, "floors": "24, 18, 18", "total_units": 987, "parking_car": null, "parking_ratio": null, "absorption": null, "price_sqm": null}, {"name": "Embassy Pattaya", "developer": "Empire Group", "type": "Low Rise", "lat": 12.885513, "lng": 100.885839, "land_sqm": 8004.0, "land_str": "5-0-1.", "buildings": 3, "floors": "8, 8, 8", "total_units": 447, "parking_car": 121, "parking_ratio": 0.27, "absorption": null, "price_sqm": 0}, {"name": "Grand Solaire Noble Pattaya", "developer": "SLR Development Co., Ltd.", "type": "High Rise", "lat": 12.920343, "lng": 100.877746, "land_sqm": 12229.2, "land_str": "7-2-57.3", "buildings": 1, "floors": "50", "total_units": 1750, "parking_car": null, "parking_ratio": null, "absorption": 75.0, "price_sqm": 161043}, {"name": "Grand Solaire Pattaya", "developer": "SLR Development Co., Ltd.", "type": "High Rise", "lat": 12.912377, "lng": 100.870666, "land_sqm": 23696.4, "land_str": "14-3-24.1", "buildings": 1, "floors": "64", "total_units": 2431, "parking_car": 632, "parking_ratio": 0.26, "absorption": 70.0, "price_sqm": 148042}, {"name": "Harmonia City Garden", "developer": "Global Top Group", "type": "Low Rise", "lat": 12.918798, "lng": 100.877713, "land_sqm": 6425.6, "land_str": "4-0-6.4", "buildings": 4, "floors": "8, 8, 8, 8", "total_units": 597, "parking_car": 114, "parking_ratio": 0.19, "absorption": 77.6, "price_sqm": 91144}, {"name": "Marina Golden Bay", "developer": "Global Top Group", "type": "High Rise", "lat": 12.908989, "lng": 100.884216, "land_sqm": 6178.0, "land_str": "3-3-44.5", "buildings": 1, "floors": "51", "total_units": 650, "parking_car": null, "parking_ratio": null, "absorption": 66.5, "price_sqm": 0}, {"name": "Olympus City Garden", "developer": "Global Top Group", "type": "Low Rise", "lat": 12.919615, "lng": 100.883329, "land_sqm": 13084.0, "land_str": "8-0-71.", "buildings": 6, "floors": "8, 8, 8, 8, 8, 8", "total_units": 1060, "parking_car": 128, "parking_ratio": 0.12, "absorption": 98.9, "price_sqm": null}, {"name": "Once Pattaya", "developer": "Honour Group", "type": "High Rise", "lat": 12.947983, "lng": 100.896509, "land_sqm": 3715.0, "land_str": "2-1-28.8", "buildings": 1, "floors": "32", "total_units": 427, "parking_car": null, "parking_ratio": null, "absorption": null, "price_sqm": 139772}, {"name": "Once Wongamat", "developer": "Honour Group", "type": "High Rise", "lat": 12.952367, "lng": 100.889425, "land_sqm": 6400.0, "land_str": "4-0-0.", "buildings": 1, "floors": "56", "total_units": 548, "parking_car": 235, "parking_ratio": 0.43, "absorption": 51.0, "price_sqm": 186540}, {"name": "Panora Esturia", "developer": "Mida Assets PLC", "type": "Low Rise", "lat": 12.823467, "lng": 100.912782, "land_sqm": 10597.2, "land_str": "6-2-49.3", "buildings": 4, "floors": "7, 7, 7, 7", "total_units": 264, "parking_car": 135, "parking_ratio": 0.51, "absorption": 90.0, "price_sqm": 196425}, {"name": "PTY Residences Sai 1", "developer": "Sansiri PLC", "type": "High Rise", "lat": 12.928583, "lng": 100.877226, "land_sqm": 5146.0, "land_str": "3-0-86.5", "buildings": 1, "floors": "27", "total_units": 333, "parking_car": 110, "parking_ratio": 0.33, "absorption": 100.0, "price_sqm": 27449}, {"name": "Rivera Palm Beach", "developer": "The Riviera Group", "type": "High Rise", "lat": 12.969838, "lng": 100.884323, "land_sqm": 6328.8, "land_str": "3-3-82.2", "buildings": 1, "floors": "47", "total_units": 298, "parking_car": 126, "parking_ratio": 0.42, "absorption": 31.2, "price_sqm": 249340}, {"name": "Riviera Beverly Hills Residences", "developer": "The Riviera Group", "type": "Low Rise", "lat": 12.899667, "lng": 100.881917, "land_sqm": 8042.4, "land_str": "5-0-10.6", "buildings": 3, "floors": "8, 8, 8", "total_units": 469, "parking_car": 124, "parking_ratio": 0.26, "absorption": 61.6, "price_sqm": 108236}, {"name": "Riviera California", "developer": "The Riviera Group", "type": "High Rise", "lat": 12.919951, "lng": 100.872299, "land_sqm": 1989.2, "land_str": "1-0-97.3", "buildings": 1, "floors": "33", "total_units": 122, "parking_car": 57, "parking_ratio": 0.47, "absorption": 62.3, "price_sqm": 141324}, {"name": "Riviera Jomtien", "developer": "The Riviera Group", "type": "High Rise", "lat": 12.882455, "lng": 100.886276, "land_sqm": 9920.0, "land_str": "6-0-80.", "buildings": 1, "floors": "46", "total_units": null, "parking_car": null, "parking_ratio": null, "absorption": null, "price_sqm": null}, {"name": "Riviera Malibu", "developer": "The Riviera Group", "type": "High Rise", "lat": 12.912741, "lng": 100.863323, "land_sqm": 4300.0, "land_str": "2-2-75.", "buildings": 1, "floors": "30", "total_units": null, "parking_car": null, "parking_ratio": null, "absorption": null, "price_sqm": null}, {"name": "Riviera Monaco", "developer": "The Riviera Group", "type": "High Rise", "lat": 12.859258, "lng": 100.899255, "land_sqm": 4912.0, "land_str": "3-0-28.", "buildings": 1, "floors": "40", "total_units": null, "parking_car": null, "parking_ratio": null, "absorption": null, "price_sqm": null}, {"name": "Riviera Ocean Drive", "developer": "The Riviera Group", "type": "High Rise", "lat": 12.894346, "lng": 100.876833, "land_sqm": 4300.0, "land_str": "2-2-75.", "buildings": 1, "floors": "43", "total_units": null, "parking_car": null, "parking_ratio": null, "absorption": null, "price_sqm": null}, {"name": "Riviera Santa Monica", "developer": "The Riviera Group", "type": "High Rise", "lat": 12.875625, "lng": 100.896471, "land_sqm": 5920.0, "land_str": "3-2-80.", "buildings": 1, "floors": "34", "total_units": 447, "parking_car": 124, "parking_ratio": 0.28, "absorption": 87.5, "price_sqm": 121818}, {"name": "Riviera The Palm Wongamat Beach", "developer": "The Riviera Group", "type": "High Rise", "lat": 12.96577, "lng": 100.885891, "land_sqm": 8482.0, "land_str": "5-1-20.5", "buildings": 2, "floors": "46, 26", "total_units": null, "parking_car": null, "parking_ratio": null, "absorption": null, "price_sqm": null}, {"name": "Seaspire Jomtien", "developer": "Dusit Group", "type": "High Rise", "lat": 12.892955, "lng": 100.872819, "land_sqm": 5176.0, "land_str": "3-0-94.", "buildings": 1, "floors": "49", "total_units": 451, "parking_car": 178, "parking_ratio": 0.39, "absorption": 60.0, "price_sqm": 168537}, {"name": "Secret Garden Condominium", "developer": "Shuen jit co., Ltd.", "type": "Low Rise", "lat": 12.960826, "lng": 100.889788, "land_sqm": 2871.6, "land_str": "1-3-17.9", "buildings": 1, "floors": "8", "total_units": 160, "parking_car": 38, "parking_ratio": 0.24, "absorption": null, "price_sqm": 115596}, {"name": "Siam Oriental Dream", "developer": "Siam Oriental", "type": "Low Rise", "lat": 12.911438, "lng": 100.863167, "land_sqm": 1596.8, "land_str": "0-3-99.2", "buildings": 1, "floors": "8", "total_units": 186, "parking_car": 27, "parking_ratio": 0.15, "absorption": 100.0, "price_sqm": 77014}, {"name": "Siam Oriental Oasis", "developer": "Siam Oriental", "type": "Low Rise", "lat": 12.913662, "lng": 100.8611, "land_sqm": 3986.4, "land_str": "2-1-96.6", "buildings": 3, "floors": "8, 8, 8", "total_units": 368, "parking_car": 88, "parking_ratio": 0.24, "absorption": 16.6, "price_sqm": 96916}, {"name": "Skypark Lucean", "developer": "Lunique Real Estate Co., Ltd.", "type": "High Rise", "lat": 12.899179, "lng": 100.871068, "land_sqm": 14644.4, "land_str": "9-0-61.1", "buildings": 3, "floors": "60, 31, 60", "total_units": 1487, "parking_car": 448, "parking_ratio": 0.3, "absorption": null, "price_sqm": 0}, {"name": "So Origin", "developer": "Origin Property", "type": "Low Rise", "lat": 12.941407, "lng": 100.906208, "land_sqm": 10236.4, "land_str": "6-1-59.1", "buildings": 3, "floors": "8, 8, 8", "total_units": 790, "parking_car": 175, "parking_ratio": 0.22, "absorption": null, "price_sqm": 37361}, {"name": "Soondri Wongamat", "developer": "Craftwork Co., Ltd.", "type": "High Rise", "lat": 12.967248, "lng": 100.884957, "land_sqm": 7904.4, "land_str": "4-3-76.1", "buildings": 6, "floors": "53, 4, 2, 3, 3", "total_units": 289, "parking_car": null, "parking_ratio": null, "absorption": 0.0, "price_sqm": null}, {"name": "Supalai Kram Wongamat", "developer": "Supalai PLC", "type": "Low Rise", "lat": 12.962578, "lng": 100.890731, "land_sqm": 8445.6, "land_str": "5-1-11.4", "buildings": 3, "floors": "8, 8, 3", "total_units": 285, "parking_car": 143, "parking_ratio": 0.5, "absorption": 0.0, "price_sqm": null}, {"name": "Supalai Sense Pattaya", "developer": "Supalai PLC", "type": "Low Rise", "lat": 12.951042, "lng": 100.909234, "land_sqm": 9514.4, "land_str": "5-3-78.6", "buildings": 3, "floors": "8, 8, 8", "total_units": 505, "parking_car": null, "parking_ratio": null, "absorption": 0.0, "price_sqm": null}, {"name": "Tait Pattaya", "developer": "Raimon Land PLC", "type": "High Rise", "lat": 12.937055, "lng": 100.885984, "land_sqm": 3316.0, "land_str": "2-0-29.", "buildings": 1, "floors": "38", "total_units": 331, "parking_car": 100, "parking_ratio": 0.3, "absorption": null, "price_sqm": null}, {"name": "The Coral Pattaya", "developer": "Richly Field International Co., Ltd.", "type": "Low Rise", "lat": 12.974102, "lng": 100.91672, "land_sqm": 11104.0, "land_str": "6-3-76.", "buildings": 6, "floors": "8, 8, 8, 8, 8, 8", "total_units": 1071, "parking_car": 215, "parking_ratio": 0.2, "absorption": 40.0, "price_sqm": 114897}, {"name": "The Origin Pattaya", "developer": "Origin Property", "type": "Low Rise", "lat": 12.940854, "lng": 100.90602, "land_sqm": 5326.0, "land_str": "3-1-31.5", "buildings": 2, "floors": "8, 8", "total_units": 560, "parking_car": 122, "parking_ratio": 0.22, "absorption": 100.0, "price_sqm": 78099}, {"name": "Vay Photisarn 1", "developer": "Sansiri PLC", "type": "Low Rise", "lat": 12.953914, "lng": 100.896628, "land_sqm": 2998.8, "land_str": "1-3-49.7", "buildings": 1, "floors": "8", "total_units": 280, "parking_car": 43, "parking_ratio": 0.15, "absorption": null, "price_sqm": 66145}, {"name": "Vay Photisarn 2", "developer": "Sansiri PLC", "type": "Low Rise", "lat": 12.953849, "lng": 100.89647, "land_sqm": 3050.4, "land_str": "1-3-62.6", "buildings": 1, "floors": "8", "total_units": 245, "parking_car": 37, "parking_ratio": 0.15, "absorption": null, "price_sqm": 64877}, {"name": "Zenith Pattaya 1", "developer": "Strong Family Group", "type": "Low Rise", "lat": 12.907994, "lng": 100.873155, "land_sqm": 0.0, "land_str": "0-0-0.", "buildings": 3, "floors": "7, 7, 7", "total_units": 528, "parking_car": 124, "parking_ratio": 0.23, "absorption": 60.0, "price_sqm": 0}, {"name": "Zenith Pattaya 2", "developer": "Strong Family Group", "type": "Low Rise", "lat": 12.909684, "lng": 100.874016, "land_sqm": 0.0, "land_str": "0-0-0.", "buildings": 6, "floors": "8, 8, 8, 8, 8, 8", "total_units": 912, "parking_car": 275, "parking_ratio": 0.3, "absorption": 60.0, "price_sqm": 0}, {"name": "Zensiri Residence Jomtien", "developer": "ESS Developments", "type": "Low Rise", "lat": 12.896704, "lng": 100.883202, "land_sqm": 13618.4, "land_str": "8-2-4.6", "buildings": 2, "floors": "7, 7", "total_units": 126, "parking_car": 70, "parking_ratio": 0.56, "absorption": 30.9, "price_sqm": 79745}, {"name": "Pristine Park 3", "developer": "Dusit Group", "type": "Low Rise", "lat": 12.901073, "lng": 100.887867, "land_sqm": 18324.8, "land_str": "11-1-81.2", "buildings": 6, "floors": "8, 8, 8, 8, 8, 8", "total_units": 1333, "parking_car": 244, "parking_ratio": 0.18, "absorption": 70.0, "price_sqm": 74382}, {"name": "Origin Branded Residence Pattaya", "developer": "Origin Property", "type": "High Rise", "lat": 12.95012266, "lng": 100.90058363, "land_sqm": 4903.2, "land_str": "3-0-25.8", "buildings": 0, "floors": "-", "total_units": 306, "parking_car": null, "parking_ratio": null, "absorption": 0.0, "price_sqm": null}];
+
+const map = L.map('map',{zoomControl:true}).setView([12.93,100.87],13);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{
+  maxZoom:19,attribution:'© OpenStreetMap © CARTO',subdomains:'abcd'
+}).addTo(map);
+
+let active=[...CONDOS], layerGroup=L.layerGroup().addTo(map);
+
+const prices=CONDOS.map(c=>c.price_sqm).filter(Boolean);
+const pMin=Math.min(...prices), pMax=Math.max(...prices);
+
+function absCol(v){return v===null?'#bbb':v>=60?'#27ae60':v>=30?'#f39c12':'#e74c3c'}
+function priceCol(v){
+  if(!v)return'#bbb';
+  const t=(v-pMin)/(pMax-pMin||1);
+  const r=Math.round(39+t*(231-39));
+  const g=Math.round(174-t*(174-76));
+  const b=Math.round(96-t*(96-60));
+  return `rgb(${r},${g},${b})`;
+}
+
+function render(){
+  layerGroup.clearLayers();
+  const showAbs=document.getElementById('togAbs').checked;
+  const showPrice=document.getElementById('togPrice').checked;
+
+  active.forEach(c=>{
+    const isHigh=c.type==='High Rise';
+    const mc=isHigh?'#2176AE':'#C9963A';
+    const barH=c.absorption!==null?Math.max(12,Math.round(c.absorption*0.6)):0;
+    const ac=absCol(c.absorption);
+    const pc=priceCol(c.price_sqm);
+
+    const absBar = showAbs && c.absorption!==null
+      ? `<div style="
+          position:absolute;
+          left:-14px;bottom:2px;
+          width:10px;height:${barH}px;
+          background:${ac};
+          border-radius:3px 3px 0 0;
+          border:2px solid #fff;
+          box-shadow:0 2px 5px rgba(0,0,0,0.25);
+        " title="Absorption ${c.absorption}%"></div>`
+      : '';
+
+    const priceTag = showPrice && c.price_sqm
+      ? `<div style="
+          background:${pc};
+          color:#fff;
+          font-size:9px;font-weight:700;
+          padding:2px 5px;
+          border-radius:8px;
+          white-space:nowrap;
+          margin-bottom:4px;
+          font-family:'Sarabun',sans-serif;
+          box-shadow:0 1px 4px rgba(0,0,0,0.2);
+          border:1.5px solid rgba(255,255,255,0.5);
+        ">${(c.price_sqm/1000).toFixed(0)}k</div>`
+      : '';
+
+    const pin = `
+      <div style="
+        width:22px;height:22px;
+        background:${mc};
+        border-radius:50%;
+        border:3px solid #fff;
+        box-shadow:0 3px 10px rgba(0,0,0,0.35),0 1px 3px rgba(0,0,0,0.2);
+      "></div>`;
+
+    const label = `<div style="
+        font-size:9px;font-weight:700;
+        color:var(--text);
+        background:rgba(255,255,255,0.92);
+        padding:1px 5px;
+        border-radius:4px;
+        white-space:nowrap;
+        max-width:100px;
+        overflow:hidden;
+        text-overflow:ellipsis;
+        margin-top:3px;
+        font-family:'Sarabun',sans-serif;
+        box-shadow:0 1px 3px rgba(0,0,0,0.12);
+      ">${c.name.length>15?c.name.slice(0,14)+'…':c.name}</div>`;
+
+    const iconHtml=`
+      <div style="position:relative;display:inline-flex;flex-direction:column;align-items:center;">
+        ${absBar}
+        ${priceTag}
+        ${pin}
+        ${label}
+      </div>`;
+
+    const icon=L.divIcon({
+      html:iconHtml,
+      className:'',
+      iconAnchor:[11,11],
+      iconSize:[100,80]
+    });
+
+    const mk=L.marker([c.lat,c.lng],{icon}).addTo(layerGroup);
+    mk.on('click',(e)=>{ showPopup(c,e); showSidebar(c); L.DomEvent.stopPropagation(e); });
+  });
+
+  document.getElementById('cnt').textContent=active.length+' โครงการ';
+}
+
+function showPopup(c,e){
+  const isHigh=c.type==='High Rise';
+  document.getElementById('pName').textContent=c.name;
+  document.getElementById('pDev').textContent=c.developer;
+
+  document.getElementById('pBody').innerHTML=`
+    <span class="badge ${isHigh?'badge-high':'badge-low'}" style="margin-bottom:8px;display:inline-block">${isHigh?'High-rise':'Low-rise'}</span>
+    <div class="pop-row"><span class="pop-key">ขนาดที่ดิน</span><span class="pop-val">${c.land_str||'-'} ${c.land_sqm?'('+c.land_sqm.toLocaleString()+' ตร.ม.)':''}</span></div>
+    <div class="pop-row"><span class="pop-key">จำนวนอาคาร</span><span class="pop-val">${c.buildings??'-'} อาคาร</span></div>
+    <div class="pop-row"><span class="pop-key">จำนวนชั้น</span><span class="pop-val">${c.floors||'-'}</span></div>
+    <div class="pop-row"><span class="pop-key">Total Units</span><span class="pop-val">${c.total_units?c.total_units.toLocaleString():'-'} ยูนิต</span></div>
+    <div class="pop-row"><span class="pop-key">จอดรถ</span><span class="pop-val">${c.parking_car?c.parking_car.toLocaleString()+' คัน':'-'} ${c.parking_ratio?'(อัตรา '+c.parking_ratio+')':''}</span></div>
+  `;
+
+  document.getElementById('pAbs').innerHTML = c.absorption!==null ? `
+    <div class="pop-abs">
+      <div class="pop-abs-top">
+        <span style="color:var(--muted);font-size:11px">Absorption</span>
+        <span style="font-weight:700;font-size:12px;color:${absCol(c.absorption)}">${c.absorption}%</span>
+      </div>
+      <div class="pop-abs-bg"><div class="pop-abs-fill" style="width:${c.absorption}%;background:${absCol(c.absorption)}"></div></div>
+    </div>` : '';
+
+  document.getElementById('pPrice').innerHTML = c.price_sqm ? `
+    <div class="pop-price">฿${c.price_sqm.toLocaleString()} / ตร.ม.</div>` : '';
+
+  const popup=document.getElementById('popup');
+  popup.style.display='block';
+
+  // Position
+  const mapEl=document.getElementById('map');
+  const rect=mapEl.getBoundingClientRect();
+  const pt=map.latLngToContainerPoint([c.lat,c.lng]);
+  let left=pt.x+rect.left+28;
+  let top=pt.y+rect.top-80;
+  if(left+280>window.innerWidth-10) left=pt.x+rect.left-296;
+  if(top<60) top=60;
+  if(top+420>window.innerHeight) top=window.innerHeight-430;
+  popup.style.left=left+'px';
+  popup.style.top=top+'px';
+}
+
+function showSidebar(c){
+  const isHigh=c.type==='High Rise';
+  document.getElementById('sbBody').innerHTML=`
+    <div class="sb-name">${c.name}</div>
+    <div class="sb-dev">${c.developer}</div>
+    <span class="badge ${isHigh?'badge-high':'badge-low'}" style="margin-bottom:12px;display:inline-block">${isHigh?'High-rise':'Low-rise'}</span>
+    <div class="sb-row"><span class="sb-key">ขนาดที่ดิน</span><span class="sb-val">${c.land_str||'-'}</span></div>
+    <div class="sb-row"><span class="sb-key">&nbsp;</span><span class="sb-val" style="font-weight:400;font-size:11px;color:var(--muted)">${c.land_sqm?c.land_sqm.toLocaleString()+' ตร.ม.':''}</span></div>
+    <div class="sb-row"><span class="sb-key">อาคาร / ชั้น</span><span class="sb-val">${c.buildings??'-'} อาคาร / ${c.floors||'-'} ชั้น</span></div>
+    <div class="sb-row"><span class="sb-key">Total Units</span><span class="sb-val">${c.total_units?c.total_units.toLocaleString():'-'} ยูนิต</span></div>
+    <div class="sb-row"><span class="sb-key">จอดรถ</span><span class="sb-val">${c.parking_car?c.parking_car.toLocaleString()+' คัน':'-'}</span></div>
+    <div class="sb-row"><span class="sb-key">อัตราจอด</span><span class="sb-val">${c.parking_ratio??'-'}</span></div>
+    ${c.absorption!==null?`
+    <div class="sb-abs-wrap">
+      <div class="sb-abs-top"><span style="color:var(--muted)">Absorption</span><span style="font-weight:700;color:${absCol(c.absorption)}">${c.absorption}%</span></div>
+      <div class="sb-abs-bg"><div class="sb-abs-fill" style="width:${c.absorption}%;background:${absCol(c.absorption)}"></div></div>
+    </div>`:''}
+    ${c.price_sqm?`<div class="sb-price">฿${c.price_sqm.toLocaleString()} / ตร.ม.</div>`:''}
+  `;
+}
+
+function closePopup(){document.getElementById('popup').style.display='none'}
+map.on('click',closePopup);
+
+function applyFilter(){
+  const t=document.getElementById('selType').value;
+  const s=document.getElementById('search').value.toLowerCase();
+  active=CONDOS.filter(c=>(!t||c.type===t)&&(!s||c.name.toLowerCase().includes(s)||c.developer.toLowerCase().includes(s)));
+  closePopup();
+  render();
+}
+
+function resetAll(){
+  document.getElementById('selType').value='';
+  document.getElementById('search').value='';
+  document.getElementById('togAbs').checked=true;
+  document.getElementById('togPrice').checked=true;
+  active=[...CONDOS];
+  closePopup();
+  render();
+  map.setView([12.93,100.87],13);
+}
+
+render();
+</script>
+</body>
+</html>
